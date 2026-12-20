@@ -81,3 +81,30 @@ func TestVarintWriteClose(t *testing.T) {
 	reader := NewVarintReader(r)
 	SubtestWriteClose(t, writer, reader)
 }
+
+func TestVarintReaderPartialRead(t *testing.T) {
+	// Frame claims 10 bytes, but only 3 bytes are available.
+	var buf bytes.Buffer
+	buf.Write([]byte{10, 'a', 'b', 'c'})
+
+	r := NewVarintReader(&buf)
+	out := make([]byte, 10)
+	n, err := r.Read(out)
+	if err != io.ErrUnexpectedEOF {
+		t.Fatalf("expected io.ErrUnexpectedEOF, got %v", err)
+	}
+	if n != 3 {
+		t.Fatalf("expected 3 bytes read, got %d", n)
+	}
+
+	var buf2 bytes.Buffer
+	buf2.Write([]byte{10, 'x', 'y', 'z'})
+	r2 := NewVarintReader(&buf2)
+	msg, err := r2.ReadMsg()
+	if err != io.ErrUnexpectedEOF {
+		t.Fatalf("expected io.ErrUnexpectedEOF from ReadMsg, got %v", err)
+	}
+	if len(msg) != 3 {
+		t.Fatalf("expected ReadMsg len 3, got %d", len(msg))
+	}
+}
